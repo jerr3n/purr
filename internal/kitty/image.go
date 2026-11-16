@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 package kitty
 
 import (
@@ -6,8 +7,6 @@ import (
 	"fmt"
 	"io"
 )
-
-// \x1b _G
 
 func Image(img []byte, w io.Writer) {
 	encoded := base64.StdEncoding.EncodeToString(img)

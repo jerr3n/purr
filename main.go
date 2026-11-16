@@ -10,4 +10,6 @@ import (
 func main() {
 	data, _ := os.ReadFile("./test/kitty.png")
 	kitty.Image(data, os.Stdout)
+	os.Stdout.WriteString("\n")
+	kitty.Sized("testing", 3, os.Stdout)
 }
