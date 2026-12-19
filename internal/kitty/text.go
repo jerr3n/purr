@@ -3,21 +3,40 @@ package kitty
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"unicode/utf8"
 )
 
-func Sized(text string, s int) string {
+func Sized(text string, s float64) string {
 	var b strings.Builder
-	for len(text) > 0 {
-		n := min(len(text), 4096)
-		for n < len(text) && !utf8.RuneStart(text[n]) {
-			n--
+	var n int
+	var d int = 8
+	sC := math.Ceil(s)
+
+	if math.Floor(s) != s {
+		// has to stay btwn 1-7
+		tmp := s / sC
+		n = int(math.Round(tmp * float64(d)))
+		for len(text) > 0 {
+			l := min(len(text), 4096)
+			for l < len(text) && !utf8.RuneStart(text[l]) {
+				l--
+			}
+			fmt.Fprintf(&b, "\x1b]66;s=%d:n=%d:d=%d;%s\x07", int(sC), n, d, text[:l])
+			text = text[l:]
 		}
-		fmt.Fprintf(&b, "\x1b]66;s=%d;%s\x07", s, text[:n])
-		text = text[n:]
+	} else {
+		for len(text) > 0 {
+			l := min(len(text), 4096)
+			for l < len(text) && !utf8.RuneStart(text[l]) {
+				l--
+			}
+			fmt.Fprintf(&b, "\x1b]66;s=%d;%s\x07", int(s), text[:l])
+			text = text[l:]
+		}
 	}
-	b.WriteString(strings.Repeat("\n", s))
+	b.WriteString(strings.Repeat("\n", int(sC)))
 	return b.String()
 }
 
