@@ -6,6 +6,8 @@ import (
 	"math"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/rivo/uniseg"
 )
 
 func Sized(text string, s float64) string {
@@ -18,13 +20,39 @@ func Sized(text string, s float64) string {
 		// has to stay btwn 1-7
 		tmp := s / sC
 		n = int(math.Round(tmp * float64(d)))
-		for len(text) > 0 {
-			l := min(len(text), 4096)
-			for l < len(text) && !utf8.RuneStart(text[l]) {
-				l--
+		k := d / gcd(n, d)
+
+		var chunk strings.Builder
+		dw := 0
+		state := -1
+
+		flush := func() {
+			if dw == 0 {
+				return
 			}
-			fmt.Fprintf(&b, "\x1b]66;s=%d:n=%d:d=%d;%s\x07", int(sC), n, d, text[:l])
-			text = text[l:]
+			w := (dw*n + d - 1) / d
+			fmt.Fprintf(&b, "\x1b]66;s=%d:n=%d:d=%d:w=%d;%s\x07", int(sC), n, d, w, chunk.String())
+			chunk.Reset()
+			dw = 0
+		}
+
+		for len(text) > 0 {
+			var cluster string
+			var cw int
+			cluster, text, cw, state = uniseg.FirstGraphemeClusterInString(text, state)
+
+			if dw > 0 && dw+cw > k {
+				flush()
+			}
+			chunk.WriteString(cluster)
+			dw += cw
+			if dw >= k {
+				flush()
+			}
+		}
+		flush()
+		if chunk.Len() > 0 {
+			fmt.Fprintf(&b, "\x1b]66;s=%d:n=%d:d=%d:w=1;%s\x07", int(sC), n, d, chunk.String())
 		}
 	} else {
 		for len(text) > 0 {
@@ -54,4 +82,11 @@ func Italic(text string) string {
 
 func Color(text string, r, g, b uint8) string {
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", r, g, b, text)
+}
+
+func gcd(a, b int) int {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a
 }
