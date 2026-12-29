@@ -3,6 +3,7 @@ package markdown
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jerr3n/purr/internal/kitty"
 	"github.com/jerr3n/purr/internal/util"
@@ -13,6 +14,31 @@ import (
 )
 
 var md = goldmark.New(goldmark.WithExtensions(extension.GFM))
+var syms = []string{"c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"}
+var vals = []int{100, 90, 50, 40, 10, 9, 5, 4, 1}
+var bullets = []string{"•", "◦", "▪", "▫"}
+
+func romanize(num int) string {
+	r := ""
+	for i := 0; i < len(vals); i++ {
+		for num >= vals[i] {
+			r += syms[i]
+			num -= vals[i]
+		}
+	}
+	return r
+}
+
+func countListDepth(n ast.Node) int {
+	count := 0
+	for p := n.Parent(); p != nil; p = p.Parent() {
+		switch p.(type) {
+		case *ast.List:
+			count++
+		}
+	}
+	return count
+}
 
 func plainText(n ast.Node, src []byte) string {
 	if t, ok := n.(*ast.Text); ok {
@@ -54,10 +80,48 @@ func renderNode(n ast.Node, src []byte) {
 			fmt.Print("\n")
 		}
 	case *ast.Paragraph:
+
 		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 			renderNode(c, src)
 		}
-		print("\n\n")
+		switch n.Parent().(type) {
+		case *ast.ListItem:
+			fmt.Print("\n")
+		default:
+			fmt.Print("\n\n")
+		}
+	case *ast.TextBlock:
+		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+			renderNode(c, src)
+		}
+		fmt.Print("\n")
+	case *ast.List:
+		num := node.Start
+		depth := countListDepth(n)
+		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+			spaces := strings.Repeat("\t", depth)
+			fmt.Print(spaces)
+			if !node.IsOrdered() {
+				fmt.Print(bullets[depth%len(bullets)])
+				fmt.Print(" ")
+			} else {
+				marker := node.Marker
+				if depth%3 == 1 {
+					char := 'a' + (num - 1)
+					fmt.Printf("%c%c ", char, marker)
+				} else if depth%3 == 2 {
+					r := romanize(num)
+					fmt.Printf("%s%c ", r, marker)
+				} else {
+					fmt.Printf("%d%c ", num, marker)
+				}
+			}
+			num++
+			renderNode(c, src)
+		}
+		if depth == 0 {
+			fmt.Print("\n")
+		}
 	default:
 		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 			renderNode(c, src)
